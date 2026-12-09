@@ -68,10 +68,9 @@ def process_comb(x, buffer, idx, feedback, damp, filter_state):
     out = np.empty(n, dtype=np.float32)
 
     for i in range(n):
-        buf_out = buffer[idx] #delayed echo - sound that was written to the memory slot D(buf_len) samples ago 
-        filter_state = buf_out * (1.0 - damp) + filter_state * damp
-        buffer[idx] = x[i] + filter_state * feedback #write back to delay line
-        out[i] = buf_out #store in output array
+        buf_out = buffer[idx]
+        buffer[idx] = x[i] + gain * buf_out
+        out[i] = buf_out - gain * x[i]
         idx = (idx + 1) % buf_len
 
     return out, idx, filter_state
