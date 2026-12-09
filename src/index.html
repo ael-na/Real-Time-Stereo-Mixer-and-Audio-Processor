@@ -1,0 +1,313 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Raspberry Pi Stereo DSP Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <style>
+        body {
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: system-ui, -apple-system, sans-serif;
+        }
+
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 20px;
+        }
+
+        input[type=range] {
+            width: 100%;
+            accent-color: #3b82f6;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body class="p-6">
+<div class="max-w-6xl mx-auto space-y-6">
+
+    <!-- Top Header -->
+    <div class="flex justify-between items-center border-b border-slate-700 pb-4">
+        <div>
+            <h1 class="text-3xl font-bold text-blue-400">
+                DSP Mixer Dashboard
+            </h1>
+            <p class="text-sm text-slate-400">
+                Raspberry Pi 4 B + Real-Time Audio Engine
+            </p>
+        </div>
+
+        <div class="text-right">
+            <span class="text-xs text-slate-400 font-semibold tracking-wider">
+                BEAT TRACKER
+            </span>
+            <div id="bpm-display"
+                 class="text-3xl font-mono font-bold text-emerald-400">
+                -- BPM
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+
+        <!-- 1. Master Controls -->
+        <div class="card space-y-4">
+            <h2 class="text-lg font-semibold text-slate-200 border-b border-slate-700 pb-2">
+                Master & Pitch
+            </h2>
+
+            <div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span>Volume</span>
+                    <span id="val-volume" class="font-bold text-blue-400">
+                        1.0
+                    </span>
+                </div>
+                <input type="range" id="volume"
+                       min="0" max="2" step="0.05" value="1.0">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span>Pitch Shift</span>
+                    <span id="val-pitch" class="font-bold text-blue-400">
+                        0.0 semitones
+                    </span>
+                </div>
+                <input type="range" id="pitch"
+                       min="-12" max="12" step="0.5" value="0.0">
+            </div>
+
+            <label class="text-xs text-slate-400 font-semibold">
+                PEAK LEVEL METER
+            </label>
+
+            <div class="w-full bg-slate-900 h-3 rounded overflow-hidden mt-1 border border-slate-700">
+                <div id="vu-bar"
+                     class="bg-emerald-500 h-full w-0 transition-all duration-75">
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. Equalizer Controls -->
+        <div class="card space-y-4">
+            <h2 class="text-lg font-semibold text-slate-200 border-b border-slate-700 pb-2">
+                3-Band Equalizer
+            </h2>
+
+            <div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span>Bass (250 Hz)</span>
+                    <span id="val-bass_db" class="font-bold text-emerald-400">
+                        0 dB
+                    </span>
+                </div>
+                <input type="range" id="bass_db"
+                       min="-18" max="18" step="1" value="0">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span>Mid (250 Hz - 4 kHz)</span>
+                    <span id="val-mid_db" class="font-bold text-blue-400">
+                        0 dB
+                    </span>
+                </div>
+                <input type="range" id="mid_db"
+                       min="-18" max="18" step="1" value="0">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span>Treble (4 kHz +)</span>
+                    <span id="val-treble_db" class="font-bold text-red-400">
+                        0 dB
+                    </span>
+                </div>
+                <input type="range" id="treble_db"
+                       min="-18" max="18" step="1" value="0">
+            </div>
+        </div>
+
+        <!-- 3. Dynamics & Spatial -->
+        <div class="card space-y-4">
+            <h2 class="text-lg font-semibold text-slate-200 border-b border-slate-700 pb-2">
+                Dynamics & Spatial
+            </h2>
+
+            <div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span>Comp Thresh</span>
+                    <span id="val-comp_thresh" class="font-bold text-amber-400">
+                        -20 dB
+                    </span>
+                </div>
+                <input type="range" id="comp_thresh"
+                       min="-40" max="0" step="1" value="-20">
+            </div>
+
+            <div>
+                <div class="flex justify-between text-sm mb-1">
+                    <span>Reverb Wet Mix</span>
+                    <span id="val-rev_wet" class="font-bold text-purple-400">
+                        0.2
+                    </span>
+                </div>
+                <input type="range" id="rev_wet"
+                       min="0" max="1" step="0.05" value="0.2">
+            </div>
+        </div>
+
+        <!-- 4. Live Note Detector & Pitch Tuner -->
+        <div class="card space-y-3">
+            <h2 class="text-lg font-semibold text-slate-200 border-b border-slate-700 pb-2">
+                Musical Note Detector
+            </h2>
+
+            <div class="text-center py-1">
+                <div id="note-display"
+                     class="text-4xl font-extrabold text-blue-400 tracking-wider">
+                    --
+                </div>
+                <div id="freq-display"
+                     class="text-xs text-slate-400 mt-1 font-mono">
+                    0.0 Hz
+                </div>
+            </div>
+
+            <div>
+                <div class="flex justify-between text-xs text-slate-400 mb-1">
+                    <span>FLAT</span>
+                    <span id="cents-display">0 cents</span>
+                    <span>SHARP</span>
+                </div>
+
+                <div class="relative w-full bg-slate-900 h-3 rounded-full overflow-hidden border border-slate-700">
+                    <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-slate-400 z-10"></div>
+
+                    <div id="tuner-bar"
+                         class="h-full bg-emerald-400 transition-all duration-100"
+                         style="width: 0%; margin-left: 50%;">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Bode Frequency Response Plot -->
+    <div class="card">
+        <h2 class="text-lg font-semibold mb-3 text-slate-200">
+            Live Equalizer Frequency Response Plot
+        </h2>
+
+        <div class="flex justify-center bg-slate-950 p-3 rounded-lg border border-slate-800">
+            <img id="eq-plot" src=""
+                 alt="Frequency Response Plot Loading..."
+                 class="rounded max-w-full">
+        </div>
+    </div>
+
+</div>
+
+<script>
+    const ws = new WebSocket(
+        `ws://${location.host}/ws`
+    );
+
+    const sliders = [
+        "volume",
+        "pitch",
+        "bass_db",
+        "mid_db",
+        "treble_db",
+        "comp_thresh",
+        "rev_wet"
+    ];
+
+    sliders.forEach(id => {
+        const slider = document.getElementById(id);
+
+        slider.addEventListener("input", (e) => {
+            const val = e.target.value;
+            let displayVal = val;
+
+            if (id === "pitch") {
+                displayVal = `${val} semitones`;
+            } else if (id.includes("_db")) {
+                displayVal = `${val} dB`;
+            }
+
+            document.getElementById(`val-${id}`).innerText =
+                displayVal;
+
+            const payload = {};
+            payload[id] = parseFloat(val);
+
+            if (id === "rev_wet") {
+                payload["rev_dry"] = 1.0 - parseFloat(val);
+            }
+
+            if (ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify(payload));
+            }
+        });
+    });
+
+    ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+
+        if (data.bpm !== undefined) {
+            document.getElementById("bpm-display").innerText =
+                `${data.bpm} BPM`;
+        }
+
+        if (data.peak !== undefined) {
+            document.getElementById("vu-bar").style.width =
+                `${Math.min(data.peak * 100, 100)}%`;
+        }
+
+        if (data.plot) {
+            document.getElementById("eq-plot").src =
+                `data:image/png;base64,${data.plot}`;
+        }
+
+        if (data.note !== undefined) {
+            document.getElementById("note-display").innerText =
+                data.note;
+
+            document.getElementById("freq-display").innerText =
+                `${data.freq} Hz`;
+
+            document.getElementById("cents-display").innerText =
+                `${data.cents > 0 ? "+" : ""}${data.cents} cents`;
+
+            const tunerBar = document.getElementById("tuner-bar");
+            const centsClamped = Math.max(
+                -50, Math.min(50, data.cents)
+            );
+            const widthPct = Math.abs(centsClamped);
+
+            if (centsClamped >= 0) {
+                tunerBar.style.marginLeft = "50%";
+                tunerBar.style.width = `${widthPct}%`;
+                tunerBar.className =
+                    "h-full bg-emerald-400 transition-all duration-100";
+            } else {
+                tunerBar.style.marginLeft =
+                    `${50 - widthPct}%`;
+                tunerBar.style.width = `${widthPct}%`;
+                tunerBar.className =
+                    "h-full bg-amber-400 transition-all duration-100";
+            }
+        }
+    };
+</script>
+
+</body>
+</html>
