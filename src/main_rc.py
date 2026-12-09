@@ -58,11 +58,23 @@ def process_compressor_core(x, fs, threshold_db, ratio, attack_s, release_s, kne
 
 @njit
 def process_comb(x, buffer, idx, feedback, damp, filter_state):
-    """Lowpass Feedback Comb Filter.
-       x = monoblock , buffer = array representing delay length
-       idx = pointer telling where we are in the circular buffer
-       feedback = room decay time , damp = high freequency absorbtion factor    
-    """
+    """Lowpass Feedback Comb Filter."""
+    n = len(x)
+    buf_len = len(buffer)
+    out = np.empty(n, dtype=np.float32)
+
+    for i in range(n):
+        buf_out = buffer[idx]
+        filter_state = buf_out * (1.0 - damp) + filter_state * damp
+        buffer[idx] = x[i] + filter_state * feedback
+        out[i] = buf_out
+        idx = (idx + 1) % buf_len
+
+    return out, idx, filter_state
+
+@njit
+def process_allpass(x, buffer, idx, gain):
+    """Schroeder Allpass Filter."""
     n = len(x)
     buf_len = len(buffer)
     out = np.empty(n, dtype=np.float32)
@@ -71,26 +83,6 @@ def process_comb(x, buffer, idx, feedback, damp, filter_state):
         buf_out = buffer[idx]
         buffer[idx] = x[i] + gain * buf_out
         out[i] = buf_out - gain * x[i]
-        idx = (idx + 1) % buf_len
-
-    return out, idx, filter_state
-
-@njit
-def process_allpass(x, buffer, idx, gain):
-    """Schroeder Allpass Filter.
-       -to remove the ringy and mettallic sound of the out of comb filters
-       -it has a flat freq responce but scrambles and shifts the phase across diff frequencies.
-       -hence it diffuses or smears the sharp echo transients
-    """
-    n = len(x)
-    buf_len = len(buffer)
-    out = np.empty(n, dtype=np.float32)
-
-    for i in range(n):
-        buf_out = buffer[idx] 
-        buffer[idx] = x[i] + buf_out * gain
-        '''feedforward substraction'''
-        out[i] = -gain * buffer[idx] + buf_out #difference equation of canonical schroeder all pass filter
         idx = (idx + 1) % buf_len
 
     return out, idx
