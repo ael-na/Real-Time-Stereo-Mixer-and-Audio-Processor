@@ -1,0 +1,9 @@
+
+numpy
+numba
+scipy
+sounddevice
+soundfile
+matplotlib
+fastapi
+uvicorn
